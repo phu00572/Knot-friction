@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>繩索救援摩擦力計算工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入字體圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 客製化滑桿樣式 */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #f97316; /* 橘色 */
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 0 10px rgba(249, 115, 22, 0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #334155;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200 font-sans min-h-screen p-4 md:p-8 flex items-center justify-center">
+
+    <div class="w-full max-w-2xl bg-slate-800 rounded-2xl shadow-2xl overflow-hidden border border-slate-700">
+        
+        <!-- Header -->
+        <div class="bg-slate-950 p-6 border-b border-slate-700 flex items-center gap-4">
+            <div class="p-3 bg-orange-500/20 rounded-lg text-orange-500">
+                <i class="fa-solid fa-anchor text-2xl"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold text-white tracking-wide">繩索摩擦力計算器</h1>
+                <p class="text-sm text-slate-400">Capstan Equation / 尤拉-艾特溫公式 (Euler-Eytelwein)</p>
+            </div>
+        </div>
+
+        <div class="p-6 md:p-8 space-y-8">
+            
+            <!-- 參數輸入區 -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                <!-- 負載輸入 -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-medium text-slate-400">末端負載 Load (kg)</label>
+                    <div class="relative">
+                        <input type="number" id="load" value="100" min="1" step="10"
+                            class="w-full bg-slate-900 border border-slate-600 rounded-lg py-3 px-4 text-xl text-white focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-colors"
+                            oninput="calculateFriction()">
+                        <span class="absolute right-4 top-3.5 text-slate-500 font-bold">kg</span>
+                    </div>
+                </div>
+
+                <!-- 摩擦介質選擇 -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-medium text-slate-400">摩擦介質 (係數 μ)</label>
+                    <div class="relative">
+                        <select id="frictionMedium" 
+                            class="w-full bg-slate-900 border border-slate-600 rounded-lg py-3 px-4 text-xl text-white focus:outline-none focus:border-orange-500 appearance-none transition-colors"
+                            onchange="calculateFriction()">
+                            <option value="0.18">鋁合金鉤環 (μ ≈ 0.18)</option>
+                            <option value="0.12" selected>鋼製鉤環 / 下放器 (μ ≈ 0.12)</option>
+                            <option value="0.45">乾燥岩石角 (μ ≈ 0.45)</option>
+                            <option value="0.55">粗糙樹幹表面 (μ ≈ 0.55)</option>
+                        </select>
+                        <i class="fa-solid fa-chevron-down absolute right-4 top-4 text-slate-500 pointer-events-none"></i>
+                    </div>
+                </div>
+
+                <!-- K值輸入 -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-medium text-slate-400" title="K = 有效角度 / 總纏繞角度。受繩索硬度與直徑影響。">
+                        有效接觸比例 K 值 <i class="fa-solid fa-circle-question text-slate-500 text-xs ml-1"></i>
+                    </label>
+                    <div class="relative">
+                        <input type="number" id="kValue" value="0.9" min="0.1" max="1.0" step="0.05"
+                            class="w-full bg-slate-900 border border-slate-600 rounded-lg py-3 px-4 text-xl text-white focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-colors"
+                            oninput="calculateFriction()">
+                        <span class="absolute right-4 top-3.5 text-slate-500 font-bold">k</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 纏繞圈數滑桿 -->
+            <div class="space-y-4 pt-4 border-t border-slate-700">
+                <div class="flex justify-between items-end">
+                    <label class="block text-sm font-medium text-slate-400">纏繞角度 / 圈數 (Turns)</label>
+                    <div class="text-2xl font-bold text-orange-400">
+                        <span id="turnsValue">1.5</span> 圈 <span class="text-sm text-slate-500 font-normal">(= <span id="degreesValue">540</span>°)</span>
+                    </div>
+                </div>
+                <input type="range" id="turns" min="0" max="4" step="0.25" value="1.5" 
+                    oninput="updateSliderAndCalculate()">
+                <div class="flex justify-between text-xs text-slate-500">
+                    <span>0 (直拉)</span>
+                    <span>1 (一圈)</span>
+                    <span>2 (兩圈)</span>
+                    <span>3 (三圈)</span>
+                    <span>4 (四圈)</span>
+                </div>
+            </div>
+
+            <!-- 結果顯示區 -->
+            <div class="bg-slate-900 rounded-xl p-6 border border-slate-700 flex flex-col md:flex-row items-center justify-between gap-6 relative overflow-hidden">
+                <!-- 裝飾背景光暈 -->
+                <div class="absolute -right-20 -top-20 w-40 h-40 bg-orange-500 rounded-full blur-[80px] opacity-20 pointer-events-none"></div>
+
+                <div class="flex-1 space-y-1 z-10 text-center md:text-left">
+                    <h2 class="text-slate-400 text-sm font-medium uppercase tracking-wider">制動手所需力量 (Holding Force)</h2>
+                    <div class="text-5xl md:text-6xl font-black text-white tracking-tighter" id="holdingForceResult">
+                        15.2 <span class="text-2xl text-slate-400 font-bold ml-1 tracking-normal">kg</span>
+                    </div>
+                    <p class="text-orange-400 font-medium mt-2 text-sm md:text-base" id="reductionRatio">
+                        力氣減少了 84.8%
+                    </p>
+                </div>
+
+                <!-- 資訊卡片 -->
+                <div class="bg-slate-800 p-4 rounded-lg border border-slate-600 z-10 w-full md:w-auto flex flex-col justify-center min-w-[200px]">
+                    <div class="text-xs text-slate-400 mb-1">修正物理公式：</div>
+                    <code class="text-green-400 text-sm font-mono block mb-2">T<sub>hold</sub> = T<sub>load</sub> / e<sup>(μ·k·θ)</sup></code>
+                    <div class="text-xs text-slate-300 space-y-1">
+                        <div>μ (摩擦係數) = <span id="muDisplay" class="text-white font-bold">0.12</span></div>
+                        <div>k (有效比例) = <span id="kDisplay" class="text-white font-bold">0.90</span></div>
+                        <div>θ (總弧度) = <span id="thetaDisplay" class="text-white font-bold">9.42</span> rad</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 教學提示 & 參考文獻 -->
+            <div class="space-y-3">
+                <div class="bg-blue-900/20 border border-blue-800/50 rounded-lg p-4 flex gap-3 text-sm text-blue-200">
+                    <i class="fa-solid fa-circle-info mt-0.5 text-blue-400"></i>
+                    <p>
+                        <strong>教練提示：</strong> K 值 (Kapton constant) 代表真實接觸比例 ($k = \theta_{eff} / \theta_{total}$)。因為繩索具有硬度，在繞過小曲率半徑的鉤環時，無法 100% 貼合表面，因此 K 值通常小於 1（如 0.85~0.95）。
+                    </p>
+                </div>
+                
+                <div class="bg-slate-800/50 border border-slate-700 rounded-lg p-5 text-xs text-slate-300 space-y-3">
+                    <div class="flex items-center gap-2 text-slate-200 font-bold text-sm mb-1">
+                        <i class="fa-solid fa-book text-slate-400"></i> 摩擦係數 (μ) 佐證文獻與數據來源
+                    </div>
+                    
+                    <div class="pl-3 border-l-2 border-orange-500/50 space-y-1">
+                        <strong class="text-orange-400 text-sm">1. 繩索救援實測 (Rope Rescue Empirical Data)</strong>
+                        <p class="text-slate-400 leading-relaxed">
+                            參考自繩索工程權威文獻 <i>Stephen Attaway (1999), "Mechanics of Friction in Rope Rescue"</i> 及 <i>CMC Rope Rescue Manual</i>。實測指出尼龍主繩在鋁合金裝備上 μ ≈ 0.18 ~ 0.22；在鋼製鉤環/下放器上因表面較滑，μ 降至約 0.10 ~ 0.15。
+                        </p>
+                    </div>
+
+                    <div class="pl-3 border-l-2 border-green-500/50 space-y-1">
+                        <strong class="text-green-400 text-sm">2. 材料工程數據 (Material Engineering Data)</strong>
+                        <p class="text-slate-400 leading-relaxed">
+                            依據基礎材料摩擦學 (Tribology) 與工程手冊，聚醯胺 (Nylon/尼龍) 對抗粗糙木材/樹幹 μ ≈ 0.30 ~ 0.50，對抗石材/岩石 μ ≈ 0.40 ~ 0.60。
+                            <span class="block mt-1 text-slate-300 bg-slate-800 p-2 rounded">
+                                <i class="fa-solid fa-triangle-exclamation text-yellow-500 mr-1"></i>
+                                <strong>實務警告：</strong> 自然介質 (樹木/岩石) 摩擦力極度不穩定，受濕度與表面紋理影響極大。實務架設上建議使用邊緣護具或微型滑輪，將不可控的自然摩擦轉移回可控的金屬裝備上。
+                            </span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 邏輯運算腳本 -->
+    <script>
+        function updateSliderAndCalculate() {
+            // 更新滑桿文字顯示
+            const turns = document.getElementById('turns').value;
+            document.getElementById('turnsValue').innerText = turns;
+            document.getElementById('degreesValue').innerText = turns * 360;
+            
+            // 執行計算
+            calculateFriction();
+        }
+
+        function calculateFriction() {
+            // 取得輸入值
+            const load = parseFloat(document.getElementById('load').value) || 0;
+            const mu = parseFloat(document.getElementById('frictionMedium').value);
+            const turns = parseFloat(document.getElementById('turns').value);
+            const k = parseFloat(document.getElementById('kValue').value) || 1.0; // 取得 K 值
+            
+            // 更新公式顯示區的數值
+            document.getElementById('muDisplay').innerText = mu.toFixed(2);
+            document.getElementById('kDisplay').innerText = k.toFixed(2);
+            
+            // 計算角度轉弧度 (θ = 圈數 * 2π)
+            const theta = turns * 2 * Math.PI;
+            document.getElementById('thetaDisplay').innerText = theta.toFixed(2);
+
+            // Capstan Equation 計算: Thold = Tload / e^(μ * k * θ)
+            const exponent = mu * k * theta;
+            let holdingForce = load / Math.exp(exponent);
+            
+            // 避免數值極小
+            if (holdingForce < 0.1 && load > 0) holdingForce = parseFloat(holdingForce.toFixed(2));
+            else holdingForce = parseFloat(holdingForce.toFixed(1));
+
+            // 更新制動力顯示
+            document.getElementById('holdingForceResult').innerHTML = 
+                `${holdingForce} <span class="text-2xl text-slate-400 font-bold ml-1 tracking-normal">kg</span>`;
+
+            // 計算減少比例
+            if (load > 0) {
+                const reductionPercentage = ((load - holdingForce) / load) * 100;
+                let ratioText = `制動力降為原本的 ${(holdingForce / load * 100).toFixed(1)}%`;
+                
+                if (reductionPercentage > 99) {
+                    ratioText = "幾乎不需要出力 (依靠摩擦力鎖定)";
+                    document.getElementById('reductionRatio').className = "text-green-400 font-medium mt-2 text-sm md:text-base";
+                } else if (turns === 0) {
+                    ratioText = "直拉 (無摩擦力輔助)";
+                    document.getElementById('reductionRatio').className = "text-red-400 font-medium mt-2 text-sm md:text-base";
+                } else {
+                    document.getElementById('reductionRatio').className = "text-orange-400 font-medium mt-2 text-sm md:text-base";
+                }
+                
+                document.getElementById('reductionRatio').innerText = ratioText;
+            }
+        }
+
+        // 初始化計算
+        calculateFriction();
+    </script>
+</body>
+</html>
